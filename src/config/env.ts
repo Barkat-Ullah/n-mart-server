@@ -26,6 +26,7 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters long'),
   JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('1d'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(14).default(12),
+  PASSWORD_RESET_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce
     .number()

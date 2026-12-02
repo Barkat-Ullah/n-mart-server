@@ -21,6 +21,23 @@ export interface CreateUserInput {
   role?: UserRole;
 }
 
+export interface ListUsersQuery {
+  page: number;
+  limit: number;
+}
+
+export interface PaginationMeta extends Record<string, unknown> {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface ListUsersResult {
+  users: PublicUser[];
+  meta: PaginationMeta;
+}
+
 export function toPublicUser(user: UserWithPassword): PublicUser {
   const { passwordHash: _passwordHash, ...publicUser } = user;
   return publicUser;

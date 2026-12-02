@@ -4,7 +4,15 @@ import { env } from './env';
 export const logger = pino({
   level: env.LOG_LEVEL,
   redact: {
-    paths: ['req.headers.authorization', 'password', 'password_hash', 'accessToken'],
+    paths: [
+      'req.headers.authorization',
+      'password',
+      'newPassword',
+      'password_hash',
+      'accessToken',
+      'resetToken',
+      'token',
+    ],
     censor: '[REDACTED]',
   },
   base: {

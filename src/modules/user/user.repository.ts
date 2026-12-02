@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { query } from '../../config/db';
 import type { UserRole } from '../../types/express';
 import type { CreateUserInput, PublicUser, UserWithPassword } from './user.types';
@@ -14,6 +15,10 @@ interface PublicUserRow {
 
 interface UserWithPasswordRow extends PublicUserRow {
   password_hash: string;
+}
+
+interface CountRow {
+  total: number;
 }
 
 function mapPublicUserRow(row: PublicUserRow): PublicUser {
@@ -36,6 +41,28 @@ function mapUserWithPasswordRow(row: UserWithPasswordRow): UserWithPassword {
 }
 
 export const userRepository = {
+  async findAll(limit: number, offset: number): Promise<{ users: PublicUser[]; total: number }> {
+    const [usersResult, countResult] = await Promise.all([
+      query<PublicUserRow>(
+        `
+          SELECT id, name, email, role, is_active, created_at, updated_at
+          FROM users
+          ORDER BY created_at DESC
+          LIMIT $1 OFFSET $2
+        `,
+        [limit, offset],
+      ),
+      query<CountRow>('SELECT COUNT(*)::int AS total FROM users'),
+    ]);
+
+    const total = countResult.rows[0]?.total ?? 0;
+
+    return {
+      users: usersResult.rows.map(mapPublicUserRow),
+      total,
+    };
+  },
+
   async findById(id: string): Promise<PublicUser | null> {
     const result = await query<PublicUserRow>(
       `
@@ -82,5 +109,25 @@ export const userRepository = {
     }
 
     return mapPublicUserRow(row);
+  },
+
+  async updatePasswordHash(
+    userId: string,
+    passwordHash: string,
+    client?: PoolClient,
+  ): Promise<boolean> {
+    const sql = `
+      UPDATE users
+      SET password_hash = $1
+      WHERE id = $2
+      RETURNING id
+    `;
+    const params = [passwordHash, userId];
+
+    const result = client
+      ? await client.query<{ id: string }>(sql, params)
+      : await query<{ id: string }>(sql, params);
+
+    return (result.rowCount ?? 0) > 0;
   },
 };
