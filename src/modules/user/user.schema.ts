@@ -21,4 +21,3 @@ export const getAllUsersSchema = {
 export const getUserByIdSchema = {
   params: getUserByIdParamsSchema,
 };
-

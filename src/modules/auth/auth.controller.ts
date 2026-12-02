@@ -2,7 +2,12 @@ import { ApiError } from '../../utils/ApiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendSuccess } from '../../utils/response';
 import { authService } from './auth.service';
-import type { LoginInput, RegisterInput } from './auth.types';
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from './auth.types';
 
 export const authController = {
   register: asyncHandler(async (req, res) => {
@@ -28,5 +33,22 @@ export const authController = {
 
     const user = await authService.getCurrentUser(req.user.id);
     sendSuccess(res, 200, 'Current user retrieved successfully', { user });
+  }),
+
+  forgotPassword: asyncHandler(async (req, res) => {
+    const input = req.body as ForgotPasswordInput;
+    const result = await authService.forgotPassword(input);
+    sendSuccess(
+      res,
+      200,
+      'If an account with that email exists, a password reset token has been generated',
+      result,
+    );
+  }),
+
+  resetPassword: asyncHandler(async (req, res) => {
+    const input = req.body as ResetPasswordInput;
+    await authService.resetPassword(input);
+    sendSuccess(res, 200, 'Password has been reset successfully', null);
   }),
 };

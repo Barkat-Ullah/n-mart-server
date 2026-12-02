@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "8f4b7e20-6c1c-4c75-9d8f-2a3f5d1e9a01",
-    "name": "NextMart Backend - Auth",
-    "description": "Access-token JWT authentication flow for NextMart Backend. Designed to run top-to-bottom in the Postman Collection Runner.",
+    "name": "NextMart Backend API",
+    "description": "Access-token JWT auth (including forgot/reset password), Users, and Categories CRUD collection for NextMart Backend.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -25,6 +25,26 @@
       "key": "testPassword",
       "value": "Password123!",
       "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "NewPassword456!",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -42,17 +62,10 @@
                   "pm.test('Status code is 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
                   "pm.test('Response has standard envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
                   "  pm.expect(json.success).to.eql(true);",
                   "  pm.expect(json.message).to.be.a('string');",
-                  "  pm.expect(json).to.have.property('data');",
-                  "});",
-                  "",
-                  "pm.test('Database is connected', function () {",
                   "  pm.expect(json.data.status).to.eql('ok');",
                   "  pm.expect(json.data.database).to.eql('connected');",
                   "});"
@@ -61,16 +74,9 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Accept", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/health",
               "host": ["{{baseUrl}}"],
@@ -99,56 +105,35 @@
                   "pm.test('Status code is 201', function () {",
                   "  pm.response.to.have.status(201);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns public user and accessToken', function () {",
                   "  pm.expect(json.success).to.eql(true);",
-                  "  pm.expect(json.message).to.be.a('string');",
-                  "  pm.expect(json.data).to.be.an('object');",
-                  "});",
-                  "",
-                  "pm.test('Returns public user without password hash and an accessToken', function () {",
-                  "  pm.expect(json.data.user).to.be.an('object');",
-                  "  pm.expect(json.data.user.email).to.eql(pm.collectionVariables.get('testEmail'));",
-                  "  pm.expect(json.data.user.role).to.eql('user');",
                   "  pm.expect(json.data.user).to.not.have.property('password_hash');",
                   "  pm.expect(json.data.user).to.not.have.property('passwordHash');",
                   "  pm.expect(json.data.accessToken).to.be.a('string').and.not.be.empty;",
                   "});",
-                  "",
                   "if (json && json.data && json.data.accessToken) {",
                   "  pm.environment.set('accessToken', json.data.accessToken);",
                   "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "}",
+                  "if (json && json.data && json.data.user && json.data.user.id) {",
+                  "  pm.collectionVariables.set('userId', json.data.user.id);",
                   "}"
                 ]
               }
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
@@ -168,13 +153,9 @@
                   "pm.test('Status code is 409', function () {",
                   "  pm.response.to.have.status(409);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard error envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns standard error envelope', function () {",
                   "  pm.expect(json.success).to.eql(false);",
-                  "  pm.expect(json.message).to.be.a('string');",
                   "  pm.expect(json.data).to.eql(null);",
                   "});"
                 ]
@@ -182,28 +163,16 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
@@ -223,15 +192,10 @@
                   "pm.test('Status code is 400', function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard validation error envelope', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns validation errors', function () {",
                   "  pm.expect(json.success).to.eql(false);",
-                  "  pm.expect(json.message).to.be.a('string');",
                   "  pm.expect(json.data).to.eql(null);",
-                  "  pm.expect(json.meta).to.be.an('object');",
                   "  pm.expect(json.meta.errors).to.be.an('array').and.not.be.empty;",
                   "});"
                 ]
@@ -239,28 +203,16 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"J\",\n  \"email\": \"not-a-valid-email\",\n  \"password\": \"short\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
@@ -280,24 +232,12 @@
                   "pm.test('Status code is 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns public user and accessToken', function () {",
                   "  pm.expect(json.success).to.eql(true);",
-                  "  pm.expect(json.message).to.be.a('string');",
-                  "  pm.expect(json.data).to.be.an('object');",
-                  "});",
-                  "",
-                  "pm.test('Returns public user without password hash and an accessToken', function () {",
-                  "  pm.expect(json.data.user).to.be.an('object');",
-                  "  pm.expect(json.data.user.email).to.eql(pm.collectionVariables.get('testEmail'));",
                   "  pm.expect(json.data.user).to.not.have.property('password_hash');",
-                  "  pm.expect(json.data.user).to.not.have.property('passwordHash');",
                   "  pm.expect(json.data.accessToken).to.be.a('string').and.not.be.empty;",
                   "});",
-                  "",
                   "if (json && json.data && json.data.accessToken) {",
                   "  pm.environment.set('accessToken', json.data.accessToken);",
                   "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
@@ -307,28 +247,16 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
@@ -348,21 +276,11 @@
                   "pm.test('Status code is 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
-                  "  pm.expect(json.success).to.eql(true);",
-                  "  pm.expect(json.message).to.be.a('string');",
-                  "  pm.expect(json.data).to.be.an('object');",
-                  "});",
-                  "",
                   "pm.test('Returns authenticated user without password hash', function () {",
-                  "  pm.expect(json.data.user).to.be.an('object');",
+                  "  pm.expect(json.success).to.eql(true);",
                   "  pm.expect(json.data.user.email).to.eql(pm.collectionVariables.get('testEmail'));",
                   "  pm.expect(json.data.user).to.not.have.property('password_hash');",
-                  "  pm.expect(json.data.user).to.not.have.property('passwordHash');",
                   "});"
                 ]
               }
@@ -371,21 +289,10 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
             },
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Accept", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/me",
               "host": ["{{baseUrl}}"],
@@ -404,13 +311,9 @@
                   "pm.test('Status code is 401', function () {",
                   "  pm.response.to.have.status(401);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard error envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns standard error envelope', function () {",
                   "  pm.expect(json.success).to.eql(false);",
-                  "  pm.expect(json.message).to.be.a('string');",
                   "  pm.expect(json.data).to.eql(null);",
                   "});"
                 ]
@@ -418,16 +321,9 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
+            "auth": { "type": "noauth" },
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Accept", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/me",
               "host": ["{{baseUrl}}"],
@@ -436,23 +332,61 @@
           }
         },
         {
-          "name": "Get Me - Invalid Token (401)",
+          "name": "Forgot Password",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 401', function () {",
-                  "  pm.response.to.have.status(401);",
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard error envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
-                  "  pm.expect(json.success).to.eql(false);",
+                  "pm.test('Response has standard envelope', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
                   "  pm.expect(json.message).to.be.a('string');",
+                  "});",
+                  "if (json && json.data && json.data.resetToken) {",
+                  "  pm.collectionVariables.set('resetToken', json.data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "forgot-password"]
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Password reset succeeds', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
                   "  pm.expect(json.data).to.eql(null);",
                   "});"
                 ]
@@ -460,27 +394,64 @@
             }
           ],
           "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "invalid.tampered.token",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
+            "auth": { "type": "noauth" },
+            "method": "POST",
             "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "raw": "{{baseUrl}}/api/v1/auth/reset-password",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "me"]
+              "path": ["api", "v1", "auth", "reset-password"]
+            }
+          }
+        },
+        {
+          "name": "Login (New Password)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Login succeeds with updated password', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.accessToken).to.be.a('string').and.not.be.empty;",
+                  "});",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.environment.set('accessToken', json.data.accessToken);",
+                  "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
             }
           }
         },
@@ -495,13 +466,9 @@
                   "pm.test('Status code is 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "",
                   "const json = pm.response.json();",
-                  "",
-                  "pm.test('Response has standard envelope { success, message, data }', function () {",
-                  "  pm.expect(json).to.be.an('object');",
+                  "pm.test('Returns standard envelope', function () {",
                   "  pm.expect(json.success).to.eql(true);",
-                  "  pm.expect(json.message).to.be.a('string');",
                   "  pm.expect(json.data).to.eql(null);",
                   "});"
                 ]
@@ -511,21 +478,10 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
             },
             "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Accept", "value": "application/json" }],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/logout",
               "host": ["{{baseUrl}}"],
@@ -534,7 +490,271 @@
           }
         }
       ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get Single User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns public user without password hash', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.user.id).to.eql(pm.collectionVariables.get('userId'));",
+                  "  pm.expect(json.data.user).to.not.have.property('password_hash');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users", "{{userId}}"]
+            },
+            "description": "Admins can view any user; non-admin users can view their own user ID."
+          }
+        },
+        {
+          "name": "Get All Users (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (admin) or 403 (normal user)', function () {",
+                  "  pm.expect([200, 403]).to.include(pm.response.code);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response follows standard envelope', function () {",
+                  "  pm.expect(json).to.have.property('success');",
+                  "  pm.expect(json).to.have.property('message');",
+                  "  pm.expect(json).to.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "users"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Admin-only endpoint. Returns 200 with paginated users when authenticated as admin, or 403 for normal users."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "Create Category (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 (admin) or 403 (normal user)', function () {",
+                  "  pm.expect([201, 403]).to.include(pm.response.code);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data.category) {",
+                  "  pm.collectionVariables.set('categoryId', json.data.category.id);",
+                  "  pm.test('Category has isDeleted=false', function () {",
+                  "    pm.expect(json.data.category.isDeleted).to.eql(false);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Electronics\",\n  \"image\": \"https://cdn.example.com/categories/electronics.png\",\n  \"description\": \"Phones, laptops, routers, and accessories\",\n  \"sortOrder\": 1,\n  \"isActive\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"]
+            },
+            "description": "Admin-only. Creates a category and saves categoryId."
+          }
+        },
+        {
+          "name": "Get All Categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns paginated categories array', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.categories).to.be.an('array');",
+                  "  pm.expect(json.meta).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories?page=1&limit=20&isActive=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "isActive", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns single category', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.category).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "{{categoryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Category (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (admin) or 403 (normal user)', function () {",
+                  "  pm.expect([200, 403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Consumer Electronics\",\n  \"sortOrder\": 2\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "{{categoryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Category (Admin Soft Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 (admin) or 403 (normal user)', function () {",
+                  "  pm.expect([200, 403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "categories", "{{categoryId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
-

@@ -19,6 +19,8 @@ function isPgDatabaseError(error: unknown): error is PgDatabaseError {
 const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
   idx_users_email: 'An account with this email already exists',
   users_email_key: 'An account with this email already exists',
+  idx_categories_title_active: 'A category with this title already exists',
+  idx_categories_slug_active: 'A category with this slug already exists',
 };
 
 export function mapPgError(error: unknown): ApiError | null {

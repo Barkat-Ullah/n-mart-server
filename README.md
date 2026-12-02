@@ -1,6 +1,6 @@
 # NextMart Backend
 
-Production-style Node.js + TypeScript + Express + PostgreSQL (`pg` raw SQL) backend with modular architecture and JWT access-token authentication.
+Production-style Node.js + TypeScript + Express + PostgreSQL (`pg` raw SQL) backend with modular architecture, JWT access-token authentication, user management, and category CRUD.
 
 ## Tech Stack
 
@@ -8,7 +8,7 @@ Production-style Node.js + TypeScript + Express + PostgreSQL (`pg` raw SQL) back
 - **Language:** TypeScript (`strict: true`)
 - **Framework:** Express 5
 - **Database:** PostgreSQL via `pg` connection `Pool` (parameterized raw SQL only, no ORM)
-- **Validation & Config:** Zod + `dotenv`
+- **Validation & Config:** Zod + `dotenv` (loads `.env.local` first, falls back to `.env`)
 - **Auth:** JWT access token (`jsonwebtoken`) + `bcrypt` password hashing
 - **Security & Logging:** `helmet`, `cors`, `express-rate-limit`, `pino`
 - **Tooling:** `tsx`, `tsc`, ESLint, Prettier
@@ -18,12 +18,14 @@ Production-style Node.js + TypeScript + Express + PostgreSQL (`pg` raw SQL) back
 ```text
 src/
 ├── config/
-│   ├── env.ts                     # Zod-validated environment config
+│   ├── env.ts                     # Zod-validated environment config (.env.local -> .env)
 │   ├── db.ts                      # pg Pool, query/transaction helpers, health check
 │   └── logger.ts                  # Pino logger with sensitive-field redaction
 ├── db/
 │   ├── migrations/
-│   │   └── 001_init.sql           # Initial schema (users table, email unique index, updated_at trigger)
+│   │   ├── 001_init.sql                  # users table, email unique index, updated_at trigger
+│   │   ├── 002_password_reset_tokens.sql # password_reset_tokens table + user_id index
+│   │   └── 003_categories.sql            # categories table, partial unique indexes, trigger
 │   └── migrate.ts                 # Transactional SQL migration runner
 ├── middlewares/
 │   ├── auth.middleware.ts         # Bearer JWT verification (attaches req.user)
@@ -33,8 +35,9 @@ src/
 │   ├── notFound.middleware.ts     # 404 handler
 │   └── error.middleware.ts        # Centralized error handler (ApiError, Zod, pg error codes)
 ├── modules/
-│   ├── user/                      # Minimal user data layer needed by auth
-│   └── auth/                      # Routes, controller, service, schemas, types
+│   ├── auth/                      # Register, login, logout, me, forgot/reset password
+│   ├── user/                      # Get all users (admin), get single user (admin/self)
+│   └── category/                  # Category CRUD with soft delete (is_deleted)
 ├── types/
 │   └── express.d.ts               # Express Request augmentation (req.user)
 ├── utils/
@@ -57,27 +60,21 @@ New features can be added as self-contained folders under `src/modules/<feature>
    npm install
    ```
 
-2. **Create `.env` from `.env.example`:**
+2. **Create `.env.local` (or `.env`) from `.env.example`:**
 
    ```bash
-   cp .env.example .env
+   cp .env.example .env.local
    ```
 
    Update `DATABASE_URL` with your PostgreSQL connection string and set a strong `JWT_ACCESS_SECRET` (at least 32 characters).
 
-3. **Create the PostgreSQL database** (if it does not exist yet):
-
-   ```bash
-   createdb nextmart
-   ```
-
-4. **Run database migrations:**
+3. **Run database migrations:**
 
    ```bash
    npm run migrate
    ```
 
-5. **Start the development server:**
+4. **Start the development server:**
 
    ```bash
    npm run dev
@@ -99,13 +96,13 @@ New features can be added as self-contained folders under `src/modules/<feature>
 
 ## Running Migrations
 
-Migrations live as numbered plain SQL files in `src/db/migrations/` (e.g., `001_init.sql`, `002_...sql`).
+Migrations live as numbered plain SQL files in `src/db/migrations/`.
 
 ```bash
 npm run migrate
 ```
 
-The runner tracks applied files in a `schema_migrations` table and runs each pending migration inside a PostgreSQL transaction, so re-running `npm run migrate` safely skips already-applied files.
+The runner tracks applied files in `schema_migrations` and runs each pending migration inside a PostgreSQL transaction.
 
 ## API Overview
 
@@ -120,15 +117,13 @@ All responses share a consistent JSON envelope:
 }
 ```
 
-(`meta` is included only when extra metadata such as validation errors is present.)
-
 ### Health Check
 
-- **`GET /health`** — Verifies server status and PostgreSQL connectivity (`SELECT 1`). Returns `200` when connected or `503` if the database is unreachable.
+- **`GET /health`** — Verifies server status and PostgreSQL connectivity (`SELECT 1`). Returns `200` when connected or `503` if unreachable.
 
 ### Authentication (`/api/v1/auth`)
 
-`password_hash` is never returned in any response.
+`password_hash` is never returned in any response. Password reset tokens are stored only as SHA-256 hashes.
 
 | Method | Endpoint | Auth | Rate Limited | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -136,40 +131,30 @@ All responses share a consistent JSON envelope:
 | `POST` | `/api/v1/auth/login` | Public | Yes | Authenticate with `{ email, password }` and return `{ user, accessToken }` |
 | `POST` | `/api/v1/auth/logout` | Bearer JWT | Yes | Stateless logout confirmation (client discards access token) |
 | `GET` | `/api/v1/auth/me` | Bearer JWT | No | Return the currently authenticated active user `{ user }` |
+| `POST` | `/api/v1/auth/forgot-password` | Public | Yes | Generate single-use password reset token (returns token in non-production; anti-enumeration `200`) |
+| `POST` | `/api/v1/auth/reset-password` | Public | Yes | Verify reset token and update password atomically (`{ token, newPassword }`) |
 
-#### Example Requests
+### Users (`/api/v1/users`)
 
-**Register:**
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/users` | Admin (`Bearer` JWT) | Paginated list of users (`?page=1&limit=20`), excludes `password_hash` |
+| `GET` | `/api/v1/users/:id` | Admin or Self (`Bearer` JWT) | Retrieve a single user by UUID |
 
-```bash
-curl -X POST http://localhost:4000/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Jane Doe","email":"jane@example.com","password":"password123"}'
-```
+### Categories (`/api/v1/categories`)
 
-**Login:**
+Soft deletes set `is_deleted = TRUE` and `is_active = FALSE` (deleted categories are excluded from reads).
 
-```bash
-curl -X POST http://localhost:4000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"jane@example.com","password":"password123"}'
-```
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/categories` | Public | Paginated list of non-deleted categories (`?page=1&limit=20&search=&parentId=&isActive=true`) |
+| `GET` | `/api/v1/categories/:id` | Public | Retrieve a single non-deleted category by UUID |
+| `POST` | `/api/v1/categories` | Admin (`Bearer` JWT) | Create a category (`title`, `image`, optional `slug`, `description`, `parentId`, `sortOrder`, `isActive`) |
+| `PATCH` | `/api/v1/categories/:id` | Admin (`Bearer` JWT) | Partially update a category |
+| `DELETE` | `/api/v1/categories/:id` | Admin (`Bearer` JWT) | Soft-delete a category (`is_deleted = TRUE`) |
 
-**Get Current User:**
+## Postman Collection
 
-```bash
-curl http://localhost:4000/api/v1/auth/me \
-  -H "Authorization: Bearer <accessToken>"
-```
-
-### Role-Based Access Middleware
-
-Future modules can protect routes by role using `requireAuth` and `requireRole`:
-
-```ts
-import { requireAuth } from '../../middlewares/auth.middleware';
-import { requireRole } from '../../middlewares/role.middleware';
-
-router.delete('/:id', requireAuth, requireRole('admin'), controller.remove);
-```
-
+Import both files from `docs/postman/` into Postman:
+- `docs/postman/auth.postman_collection.json`
+- `docs/postman/local.postman_environment.json`
