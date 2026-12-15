@@ -90,4 +90,3 @@ export const authRepository = {
     return row ? mapTokenRow(row) : null;
   },
 };
-

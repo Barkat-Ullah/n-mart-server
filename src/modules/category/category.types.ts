@@ -53,4 +53,3 @@ export interface ListCategoriesResult {
   categories: Category[];
   meta: CategoryPaginationMeta;
 }
-

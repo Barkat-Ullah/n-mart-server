@@ -45,4 +45,3 @@ export const categoryController = {
     sendSuccess(res, 200, 'Category deleted successfully', { id });
   }),
 };
-

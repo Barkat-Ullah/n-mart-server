@@ -31,7 +31,12 @@ const descriptionSchema = z
 
 const parentIdSchema = z.uuid('Invalid parent category ID format').nullable();
 
-const sortOrderSchema = z.number().int().min(0, 'Sort order must be 0 or greater');
+const sortOrderSchema = z.coerce.number().int().min(0, 'Sort order must be 0 or greater');
+
+const booleanFieldSchema = z.union([
+  z.boolean(),
+  z.enum(['true', 'false']).transform((value) => value === 'true'),
+]);
 
 export const createCategoryBodySchema = z.object({
   title: titleSchema,
@@ -40,7 +45,7 @@ export const createCategoryBodySchema = z.object({
   description: descriptionSchema.optional(),
   parentId: parentIdSchema.optional(),
   sortOrder: sortOrderSchema.optional(),
-  isActive: z.boolean().optional(),
+  isActive: booleanFieldSchema.optional(),
 });
 
 export const updateCategoryBodySchema = z
@@ -51,7 +56,7 @@ export const updateCategoryBodySchema = z
     description: descriptionSchema.optional(),
     parentId: parentIdSchema.optional(),
     sortOrder: sortOrderSchema.optional(),
-    isActive: z.boolean().optional(),
+    isActive: booleanFieldSchema.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: 'At least one field must be provided to update',
@@ -106,4 +111,3 @@ export const deleteCategorySchema = {
 export const getAllCategoriesSchema = {
   query: getAllCategoriesQuerySchema,
 };
-

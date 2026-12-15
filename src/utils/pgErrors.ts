@@ -21,6 +21,11 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
   users_email_key: 'An account with this email already exists',
   idx_categories_title_active: 'A category with this title already exists',
   idx_categories_slug_active: 'A category with this slug already exists',
+  idx_products_slug_active: 'A product with this slug already exists',
+  idx_products_sku_active: 'A product with this SKU already exists',
+  idx_product_reviews_product_user: 'You have already reviewed this product',
+  jobs_slug_key: 'A job posting with this slug already exists',
+  uq_job_applications_job_applicant: 'You have already applied for this job',
 };
 
 export function mapPgError(error: unknown): ApiError | null {

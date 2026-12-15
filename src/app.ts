@@ -7,8 +7,16 @@ import { logger } from './config/logger';
 import { errorHandler } from './middlewares/error.middleware';
 import { notFoundHandler } from './middlewares/notFound.middleware';
 import { authRouter } from './modules/auth/auth.routes';
+import { cartRouter } from './modules/cart/cart.routes';
 import { categoryRouter } from './modules/category/category.routes';
+import { contactRouter } from './modules/contact/contact.routes';
+import { jobRouter } from './modules/job/job.routes';
+import { orderRouter } from './modules/order/order.routes';
+import { productRouter } from './modules/product/product.routes';
+import { shippingRouter } from './modules/shipping/shipping.routes';
+import { uploadRouter } from './modules/upload/upload.routes';
 import { userRouter } from './modules/user/user.routes';
+import { wishlistRouter } from './modules/wishlist/wishlist.routes';
 import { asyncHandler } from './utils/asyncHandler';
 import { sendSuccess } from './utils/response';
 
@@ -33,8 +41,8 @@ export function createApp(): Express {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors(buildCorsOptions()));
-  app.use(express.json({ limit: '16kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '16kb' }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
   app.use((req, res, next) => {
     const startTime = process.hrtime.bigint();
@@ -88,6 +96,14 @@ export function createApp(): Express {
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/users', userRouter);
   app.use('/api/v1/categories', categoryRouter);
+  app.use('/api/v1/products', productRouter);
+  app.use('/api/v1/cart', cartRouter);
+  app.use('/api/v1/wishlist', wishlistRouter);
+  app.use('/api/v1/shipping', shippingRouter);
+  app.use('/api/v1/orders', orderRouter);
+  app.use('/api/v1/contacts', contactRouter);
+  app.use('/api/v1/jobs', jobRouter);
+  app.use('/api/v1/uploads', uploadRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

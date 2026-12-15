@@ -207,4 +207,3 @@ export const categoryRepository = {
     return (result.rowCount ?? 0) > 0;
   },
 };
-

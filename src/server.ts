@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { checkDbHealth, closeDbPool } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { seedAdmin } from './db/seedAdmin';
 
 let server: Server | undefined;
 let isShuttingDown = false;
@@ -11,6 +12,8 @@ async function start(): Promise<void> {
   try {
     await checkDbHealth();
     logger.info('PostgreSQL connection established');
+
+    await seedAdmin();
 
     const app = createApp();
     server = app.listen(env.PORT, () => {

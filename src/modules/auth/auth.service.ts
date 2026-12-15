@@ -33,6 +33,7 @@ export const authService = {
       name: input.name,
       email: input.email,
       passwordHash,
+      phone: input.phone ?? null,
       role: 'user',
     });
 

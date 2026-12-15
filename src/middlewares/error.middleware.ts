@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
@@ -33,6 +34,17 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
 
   if (isMalformedJsonError(err)) {
     sendError(res, 400, 'Malformed JSON request body');
+    return;
+  }
+
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'File size exceeds the 5MB limit'
+        : err.code === 'LIMIT_FILE_COUNT'
+          ? 'Too many files uploaded (maximum 5 allowed)'
+          : err.message;
+    sendError(res, 400, message);
     return;
   }
 

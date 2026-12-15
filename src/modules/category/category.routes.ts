@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middlewares/auth.middleware';
 import { requireRole } from '../../middlewares/role.middleware';
+import { optionalCloudImageUpload } from '../../middlewares/upload.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { categoryController } from './category.controller';
 import {
@@ -19,6 +20,7 @@ categoryRouter.post(
   '/',
   requireAuth,
   requireRole('admin'),
+  optionalCloudImageUpload('image', 'categories'),
   validate(createCategorySchema),
   categoryController.create,
 );
@@ -26,6 +28,7 @@ categoryRouter.patch(
   '/:id',
   requireAuth,
   requireRole('admin'),
+  optionalCloudImageUpload('image', 'categories'),
   validate(updateCategorySchema),
   categoryController.update,
 );
@@ -38,4 +41,3 @@ categoryRouter.delete(
 );
 
 export { categoryRouter };
-

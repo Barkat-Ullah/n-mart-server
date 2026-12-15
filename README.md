@@ -139,11 +139,24 @@ All responses share a consistent JSON envelope:
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/users` | Admin (`Bearer` JWT) | Paginated list of users (`?page=1&limit=20`), excludes `password_hash` |
+| `PATCH` | `/api/v1/users/me` | Bearer JWT | Update authenticated user's profile (`name`, `phone`, `avatar` via JSON or `multipart/form-data`) |
 | `GET` | `/api/v1/users/:id` | Admin or Self (`Bearer` JWT) | Retrieve a single user by UUID |
+
+### Uploads (`/api/v1/uploads`)
+
+Uses Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) with `multer` memory storage (max 5 MB, JPEG/PNG/WebP/GIF/AVIF).
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/uploads/image` | Bearer JWT | Upload single image (`image` field, optional `?folder=products\|categories\|avatars\|companies\|general`) |
+| `POST` | `/api/v1/uploads/images` | Bearer JWT | Upload up to 5 images (`images` field, optional `?folder=...`) |
+| `DELETE` | `/api/v1/uploads/image` | Bearer JWT | Delete an uploaded image from Cloudinary (`{ publicId }`) |
+| `POST` | `/api/v1/uploads/resume` | Bearer JWT | Upload CV/Resume file (`resume` field, max 10 MB, PDF/DOC/DOCX) |
+| `GET` | `/api/v1/uploads/resumes/:filename` | Public | Serve or download an uploaded CV/Resume file (`?download=1` for attachment) |
 
 ### Categories (`/api/v1/categories`)
 
-Soft deletes set `is_deleted = TRUE` and `is_active = FALSE` (deleted categories are excluded from reads).
+Soft deletes set `is_deleted = TRUE` and `is_active = FALSE` (deleted categories are excluded from reads). `POST` and `PATCH` accept either JSON (`image` URL) or `multipart/form-data` (`image` file auto-uploaded to Cloudinary `nmart/categories`).
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
@@ -153,8 +166,91 @@ Soft deletes set `is_deleted = TRUE` and `is_active = FALSE` (deleted categories
 | `PATCH` | `/api/v1/categories/:id` | Admin (`Bearer` JWT) | Partially update a category |
 | `DELETE` | `/api/v1/categories/:id` | Admin (`Bearer` JWT) | Soft-delete a category (`is_deleted = TRUE`) |
 
+### Products (`/api/v1/products`)
+
+Both `'user'` (buyer/seller) and `'admin'` can create products (`created_by` is automatically set to the authenticated user's ID, and reads include joined `category` and `creator` objects). `POST` and `PATCH` accept either JSON or `multipart/form-data` (`image` + optional `images` auto-uploaded to Cloudinary `nmart/products`).
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/products` | Public | Filterable, searchable, sortable, paginated list (`?category=&minPrice=&maxPrice=&minRating=&brands=&productTypes=&availability=&featured=&flashDeal=&search=&sortBy=&page=&limit=`) |
+| `GET` | `/api/v1/products/my` | Bearer JWT | Authenticated user's own products |
+| `GET` | `/api/v1/products/manage` | Bearer JWT | Dashboard management list + stock stats (all products for `admin`, own products for `user`) |
+| `GET` | `/api/v1/products/slug/:slug` | Public | Product details by slug + related products |
+| `GET` | `/api/v1/products/:id` | Public | Product details by UUID + related products |
+| `POST` | `/api/v1/products` | Bearer JWT (User or Admin) | Create a product (`created_by = req.user.id`) |
+| `PATCH` | `/api/v1/products/:id` | Creator or Admin | Partially update a product (`isFeatured` / `isFlashDeal` restricted to Admin) |
+| `DELETE` | `/api/v1/products/:id` | Creator or Admin | Soft-delete a product (`is_deleted = TRUE`) |
+| `GET` | `/api/v1/products/:id/reviews` | Public | Paginated product reviews |
+| `POST` | `/api/v1/products/:id/reviews` | Bearer JWT | Create or update user's review (recalculates product rating & review count atomically) |
+
+### Cart (`/api/v1/cart`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cart` | Bearer JWT | Retrieve authenticated user's cart items & subtotal summary |
+| `POST` | `/api/v1/cart/items` | Bearer JWT | Add or merge product into cart with stock validation |
+| `PATCH` | `/api/v1/cart/items/:id` | Bearer JWT | Update item quantity with stock validation |
+| `DELETE` | `/api/v1/cart/items/:id` | Bearer JWT | Remove a single item from cart |
+| `DELETE` | `/api/v1/cart` | Bearer JWT | Clear entire cart |
+
+### Wishlist (`/api/v1/wishlist`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/wishlist` | Bearer JWT | Retrieve saved wishlist products and product IDs |
+| `POST` | `/api/v1/wishlist/toggle/:productId` | Bearer JWT | Toggle product in wishlist |
+| `DELETE` | `/api/v1/wishlist/:productId` | Bearer JWT | Remove product from wishlist |
+
+### Shipping (`/api/v1/shipping`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/shipping/methods` | Public | List shipping methods (`free`, `regular`, `express`) |
+| `GET` | `/api/v1/shipping/addresses` | Bearer JWT | List user's saved shipping addresses |
+| `POST` | `/api/v1/shipping/addresses` | Bearer JWT | Save a shipping address (supports `isDefault`) |
+| `DELETE` | `/api/v1/shipping/addresses/:id` | Bearer JWT | Delete a saved shipping address |
+
+### Orders (`/api/v1/orders`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/orders/validate-coupon` | Public | Validate promo code (`SAVE60`, `BLACKFRIDAY`, `NCOM10`) |
+| `POST` | `/api/v1/orders` | Bearer JWT | Transactional checkout: locks/decrements stock, creates order & items, clears cart |
+| `GET` | `/api/v1/orders` | Bearer JWT | Paginated orders + stats (own orders for `user`, all orders for `admin`) |
+| `GET` | `/api/v1/orders/:id` | Owner or Admin | Single order details with line items |
+| `PATCH` | `/api/v1/orders/:id/status` | Admin (`Bearer` JWT) | Update order status (`pending`→`delivered`/`cancelled`, auto-restores stock on cancel) |
+
+### Contact Messages (`/api/v1/contacts`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/contacts` | Public (Optional JWT) | Submit a contact/support message saved in PostgreSQL |
+| `GET` | `/api/v1/contacts` | Admin (`Bearer` JWT) | Paginated inbox with status/search filters and counts |
+| `GET` | `/api/v1/contacts/:id` | Admin (`Bearer` JWT) | Retrieve a single contact message |
+| `PATCH` | `/api/v1/contacts/:id` | Admin (`Bearer` JWT) | Update message status (`new`, `read`, `replied`, `archived`) and `adminNote` |
+| `DELETE` | `/api/v1/contacts/:id` | Admin (`Bearer` JWT) | Delete a contact message |
+
+### Job Board (`/api/v1/jobs`)
+
+Both `'user'` and `'admin'` can post jobs (`created_by` is automatically captured from JWT). Jobs automatically expire once `expires_at <= NOW()` (excluded from active public listing and blocked from receiving new applications). Login is mandatory to apply.
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/jobs` | Public (Optional JWT) | Filterable, searchable, sortable, paginated active jobs (`?q=&department=&workMode=&employmentType=&experienceLevel=&location=&minSalary=&maxSalary=&sortBy=&page=&limit=`) |
+| `GET` | `/api/v1/jobs/my-posted` | Bearer JWT | Manage posted jobs + stats (`?scope=all` available for `admin`; filter `open\|expired\|closed\|draft`) |
+| `GET` | `/api/v1/jobs/my-applications` | Bearer JWT | List jobs the authenticated user has applied to with live stage status |
+| `GET` | `/api/v1/jobs/saved` | Bearer JWT | List user's bookmarked/saved jobs |
+| `POST` | `/api/v1/jobs` | Bearer JWT (User or Admin) | Create a job posting (JSON or `multipart/form-data` with `companyLogo`) |
+| `GET` | `/api/v1/jobs/:idOrSlug` | Public (Optional JWT) | Full job details by UUID or slug |
+| `PATCH` | `/api/v1/jobs/:id` | Creator or Admin | Update job details, status, or extend `expiresAt` / `expiresInDays` |
+| `DELETE` | `/api/v1/jobs/:id` | Creator or Admin | Delete a job posting |
+| `POST` | `/api/v1/jobs/:id/save` | Bearer JWT | Toggle bookmark/save on a job |
+| `POST` | `/api/v1/jobs/:id/apply` | Bearer JWT | Apply to an active job (JSON `resumeUrl` or `multipart/form-data` `resume` file upload) |
+| `GET` | `/api/v1/jobs/:id/applications` | Creator or Admin | List applicants & full details for a job with stage stats/filters |
+| `PATCH` | `/api/v1/jobs/:id/applications/:applicationId` | Creator or Admin | Update applicant stage (`pending\|reviewed\|shortlisted\|interview\|hired\|rejected`) & `reviewerNote` |
+
 ## Postman Collection
 
 Import both files from `docs/postman/` into Postman:
-- `docs/postman/auth.postman_collection.json`
-- `docs/postman/local.postman_environment.json`
+- `docs/postman/nmart.postman_collection.json`
+- `docs/postman/nmart.postman_environment.json`

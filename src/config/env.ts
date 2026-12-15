@@ -34,6 +34,23 @@ const envSchema = z.object({
     .min(1000)
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+
+  ADMIN_NAME: z.string().trim().min(2).max(120).default('Super Admin'),
+  ADMIN_EMAIL: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email('ADMIN_EMAIL must be a valid email address'))
+    .default('admin@nmart.com'),
+  ADMIN_PASSWORD: z
+    .string()
+    .min(8, 'ADMIN_PASSWORD must be at least 8 characters long')
+    .max(72)
+    .default('Admin@123456'),
+
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -1,7 +1,13 @@
 import type { AuthenticatedUser } from '../../types/express';
 import { ApiError } from '../../utils/ApiError';
 import { userRepository } from './user.repository';
-import type { ListUsersQuery, ListUsersResult, PublicUser } from './user.types';
+import type { UpdateProfileInput } from './user.schema';
+import type {
+  ListUsersQuery,
+  ListUsersResult,
+  PublicUser,
+  UpdateUserProfileData,
+} from './user.types';
 
 export const userService = {
   async getAllUsers({ page, limit }: ListUsersQuery): Promise<ListUsersResult> {
@@ -31,5 +37,20 @@ export const userService = {
     }
 
     return user;
+  },
+
+  async updateProfile(userId: string, input: UpdateProfileInput): Promise<PublicUser> {
+    const updateData: UpdateUserProfileData = {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.avatar !== undefined ? { avatar: input.avatar } : {}),
+    };
+
+    const updated = await userRepository.updateProfile(userId, updateData);
+    if (!updated) {
+      throw ApiError.notFound('User not found');
+    }
+
+    return updated;
   },
 };

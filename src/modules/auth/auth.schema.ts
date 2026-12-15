@@ -20,6 +20,12 @@ export const registerBodySchema = z.object({
     .max(120, 'Name must be at most 120 characters'),
   email: emailSchema,
   password: passwordSchema,
+  phone: z
+    .string()
+    .trim()
+    .min(7, 'Phone number must be at least 7 characters')
+    .max(30, 'Phone number must be at most 30 characters')
+    .optional(),
 });
 
 export const loginBodySchema = z.object({

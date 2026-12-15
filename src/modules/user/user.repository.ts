@@ -1,14 +1,22 @@
 import type { PoolClient } from 'pg';
 import { query } from '../../config/db';
 import type { UserRole } from '../../types/express';
-import type { CreateUserInput, PublicUser, UserWithPassword } from './user.types';
+import type {
+  CreateUserInput,
+  PublicUser,
+  UpdateUserProfileData,
+  UserWithPassword,
+} from './user.types';
 
 interface PublicUserRow {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
+  avatar: string | null;
   role: UserRole;
   is_active: boolean;
+  is_verified: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -21,13 +29,29 @@ interface CountRow {
   total: number;
 }
 
+const PUBLIC_USER_COLUMNS = `
+  id,
+  name,
+  email,
+  phone,
+  avatar,
+  role,
+  is_active,
+  is_verified,
+  created_at,
+  updated_at
+`;
+
 function mapPublicUserRow(row: PublicUserRow): PublicUser {
   return {
     id: row.id,
     name: row.name,
     email: row.email,
+    phone: row.phone,
+    avatar: row.avatar,
     role: row.role,
     isActive: row.is_active,
+    isVerified: row.is_verified,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -45,7 +69,7 @@ export const userRepository = {
     const [usersResult, countResult] = await Promise.all([
       query<PublicUserRow>(
         `
-          SELECT id, name, email, role, is_active, created_at, updated_at
+          SELECT ${PUBLIC_USER_COLUMNS}
           FROM users
           ORDER BY created_at DESC
           LIMIT $1 OFFSET $2
@@ -66,7 +90,7 @@ export const userRepository = {
   async findById(id: string): Promise<PublicUser | null> {
     const result = await query<PublicUserRow>(
       `
-        SELECT id, name, email, role, is_active, created_at, updated_at
+        SELECT ${PUBLIC_USER_COLUMNS}
         FROM users
         WHERE id = $1
         LIMIT 1
@@ -81,7 +105,7 @@ export const userRepository = {
   async findByEmail(email: string): Promise<UserWithPassword | null> {
     const result = await query<UserWithPasswordRow>(
       `
-        SELECT id, name, email, password_hash, role, is_active, created_at, updated_at
+        SELECT ${PUBLIC_USER_COLUMNS}, password_hash
         FROM users
         WHERE email = $1
         LIMIT 1
@@ -96,11 +120,19 @@ export const userRepository = {
   async create(input: CreateUserInput): Promise<PublicUser> {
     const result = await query<PublicUserRow>(
       `
-        INSERT INTO users (name, email, password_hash, role)
-        VALUES ($1, $2, $3, $4)
-        RETURNING id, name, email, role, is_active, created_at, updated_at
+        INSERT INTO users (name, email, password_hash, phone, avatar, role, is_verified)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING ${PUBLIC_USER_COLUMNS}
       `,
-      [input.name, input.email, input.passwordHash, input.role ?? 'user'],
+      [
+        input.name,
+        input.email,
+        input.passwordHash,
+        input.phone ?? null,
+        input.avatar ?? null,
+        input.role ?? 'user',
+        input.isVerified ?? false,
+      ],
     );
 
     const row = result.rows[0];
@@ -109,6 +141,40 @@ export const userRepository = {
     }
 
     return mapPublicUserRow(row);
+  },
+
+  async updateProfile(id: string, data: UpdateUserProfileData): Promise<PublicUser | null> {
+    const assignments: string[] = [];
+    const params: unknown[] = [];
+
+    const addField = (column: string, value: unknown): void => {
+      params.push(value);
+      assignments.push(`${column} = $${params.length}`);
+    };
+
+    if (data.name !== undefined) addField('name', data.name);
+    if (data.phone !== undefined) addField('phone', data.phone);
+    if (data.avatar !== undefined) addField('avatar', data.avatar);
+
+    if (assignments.length === 0) {
+      return this.findById(id);
+    }
+
+    params.push(id);
+    const idParamIndex = params.length;
+
+    const result = await query<PublicUserRow>(
+      `
+        UPDATE users
+        SET ${assignments.join(', ')}
+        WHERE id = $${idParamIndex}
+        RETURNING ${PUBLIC_USER_COLUMNS}
+      `,
+      params,
+    );
+
+    const row = result.rows[0];
+    return row ? mapPublicUserRow(row) : null;
   },
 
   async updatePasswordHash(
